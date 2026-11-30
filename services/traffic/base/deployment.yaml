@@ -1,0 +1,57 @@
+# Meets the T026 policies: non-root, CPU and memory requests and limits, image from ghcr.io/rclaye/.
+# Traffic generator (Ticket 4.2, T088-T091): Locust, headless, for ever, through the BFF like
+# browsers (sorted-vintage-app services/traffic). Rates and shares come from each overlay's
+# ConfigMap traffic-settings. It holds no Stripe secret: payments are confirmed with the pay
+# page's publishable key, as Stripe.js does. One replica only: two would double the rate.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic
+  labels: { app.kubernetes.io/name: traffic }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: traffic }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: traffic }
+    spec:
+      serviceAccountName: traffic
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: traffic
+          image: ghcr.io/rclaye/sv-traffic:unset # the tag is set per overlay by the build workflow
+          envFrom:
+            - configMapRef: { name: traffic-settings }
+          env:
+            # The BFF as a browser reaches it; the generator sends *.sortedvtg.lan to Traefik's
+            # Service and pins the lab certificate (as the seed job does).
+            - { name: TRAEFIK_HOST, value: "traefik.traefik.svc.cluster.local" }
+            - { name: TLS_CERT_FILE, value: /etc/traffic/tls/tls.crt }
+            - { name: USERS_FILE, value: /etc/traffic/users/users.json }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 320Mi }
+          volumeMounts:
+            - { name: users, mountPath: /etc/traffic/users, readOnly: true }
+            - { name: tls, mountPath: /etc/traffic/tls, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        # Terraform (infra, T090): the 50 synthetic buyers and the demo sellers' sign-ins. sv-dev
+        # only; prod runs 0 replicas, so it is never mounted there.
+        - name: users
+          secret: { secretName: traffic-users }
+        - name: tls
+          configMap: { name: lab-tls-cert }
+        - name: tmp
+          emptyDir: { sizeLimit: 32Mi }

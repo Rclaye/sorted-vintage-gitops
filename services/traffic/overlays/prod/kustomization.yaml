@@ -1,0 +1,19 @@
+# Prod: 0 replicas and rate 0 until prod's services are promoted and its synthetic users exist
+# (decided 2026-11-30, Sprint 4 scope: dev only). Changes only through a pull request that waits
+# for approval in the GitHub Environment prod (prod-gate, ADR-0002).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sv-prod
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/rclaye/sv-traffic
+    newTag: unset
+replicas:
+  - { name: traffic, count: 0 }
+configMapGenerator:
+  - name: traffic-settings
+    literals:
+      - SITE_URL=https://prod.sortedvtg.lan:8443
+      - BASE_RPS=0
+      - PEAK_RPS=0
