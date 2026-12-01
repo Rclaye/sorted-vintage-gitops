@@ -266,3 +266,130 @@ spec:
     namespace: monitoring
   syncPolicy:
     automated: { prune: true, selfHeal: true }
+---
+# Log shipper (T125, Ticket 4.3, decided 2026-12-01): Grafana Alloy (chart 1.16.0, Alloy v1.22.0,
+# released 2026-11-13; Promtail is deprecated). One Deployment that reads container logs through
+# the Kubernetes API (loki.source.kubernetes), so it mounts nothing from the node and needs no
+# exemption from restrict-host-path-pods. Pipeline (spiked offline 2026-12-01, sprint-4 spikes.md):
+#   - drop the /healthz and /metrics request lines (noise for people and for the explainer);
+#   - redact Stripe signing secrets and keys again here, after the forwarder's own redaction
+#     (gitops #54): whsec_... and sk_/rk_ test or live keys;
+#   - parse the services' JSON lines: level becomes a label (lower case, "unknown" for plain
+#     text); order_id and trace_id become structured metadata, searchable without becoming labels.
+# Labels: namespace, pod, container, service (app.kubernetes.io/name), level.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: alloy
+    targetRevision: 1.16.0
+    helm:
+      valuesObject:
+        fullnameOverride: alloy
+        controller:
+          type: deployment
+          replicas: 1
+        alloy:
+          stabilityLevel: generally-available
+          mounts: { varlog: false, dockercontainers: false }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 473
+            runAsGroup: 473
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          configMap:
+            create: true
+            content: |
+              discovery.kubernetes "pods" {
+                role = "pod"
+                namespaces {
+                  names = ["sv-dev", "sv-prod", "argocd", "monitoring", "keycloak", "traefik",
+                           "cert-manager", "cnpg-system", "rabbitmq-system", "kyverno"]
+                }
+              }
+
+              discovery.relabel "pods" {
+                targets = discovery.kubernetes.pods.targets
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_phase"]
+                  regex         = "Pending|Succeeded|Failed|Unknown"
+                  action        = "drop"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label  = "namespace"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label  = "pod"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_container_name"]
+                  target_label  = "container"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_name"]
+                  regex         = "^;(.+)$|^([^;]+);.*$"
+                  replacement   = "$1$2"
+                  target_label  = "service"
+                }
+              }
+
+              loki.source.kubernetes "pods" {
+                targets    = discovery.relabel.pods.output
+                forward_to = [loki.process.lab.receiver]
+              }
+
+              loki.process "lab" {
+                stage.drop {
+                  expression          = "\"(route|path)\": ?\"/(healthz|metrics)\""
+                  drop_counter_reason = "health_or_metrics"
+                }
+                stage.replace {
+                  expression = "(whsec_[A-Za-z0-9]+)"
+                  replace    = "whsec_REDACTED"
+                }
+                stage.replace {
+                  expression = "((?:sk|rk)_(?:test|live)_[A-Za-z0-9]+)"
+                  replace    = "stripe_key_REDACTED"
+                }
+                stage.json {
+                  expressions = { level = "level", order_id = "order_id", trace_id = "trace_id" }
+                }
+                stage.template {
+                  source   = "level"
+                  // Wrapped in {{` `}} because the chart passes this file through Helm tpl first.
+                  template = "{{`{{ if .level }}{{ ToLower .level }}{{ else }}unknown{{ end }}`}}"
+                }
+                stage.labels {
+                  values = { level = "" }
+                }
+                stage.structured_metadata {
+                  values = { order_id = "", trace_id = "" }
+                }
+                forward_to = [loki.write.lab.receiver]
+              }
+
+              loki.write "lab" {
+                endpoint {
+                  url = "http://loki.monitoring:3100/loki/api/v1/push"
+                }
+              }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: ["ServerSideApply=true"]
