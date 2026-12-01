@@ -8,7 +8,7 @@ resources:
   - ingress.yaml
 images:
   - name: ghcr.io/rclaye/sv-bff
-    newTag: 4942da6ab3f03ecbdb84686af0f9d0da5cf56600
+    newTag: 22a3ac46b1e08cb8f07f6aa0a414699c454c7303
 replicas:
   - { name: bff, count: 1 }
 patches:
