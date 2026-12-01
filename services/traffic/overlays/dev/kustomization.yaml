@@ -9,9 +9,9 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/rclaye/sv-traffic
-    newTag: unset
+    newTag: 88ef320d5461e11ee4cf46b8ee905611af869c4b
 replicas:
-  - { name: traffic, count: 0 }
+  - { name: traffic, count: 1 }
 configMapGenerator:
   - name: traffic-settings
     literals:
