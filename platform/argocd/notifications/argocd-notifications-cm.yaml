@@ -1,0 +1,57 @@
+# Change events (T086, Ticket 4.4, FR-021, research R11). The notifications controller (on since
+# infra T114) reads this ConfigMap; its Secret argocd-notifications-secret comes from Terraform.
+# One trigger, on-deployed: once per synced revision, when an Application's sync succeeded and it
+# is Healthy. It sends one template to two webhooks:
+#   grafana: an annotation on every dashboard, tagged deploy, service:<name>, version:<sha>, env:<ns>
+#   loki:    the same fields as one JSON line (namespace argocd, service argocd-notifications,
+#            event deployed), for the incident explainer and Project 2's change correlation.
+# Only the observability stack is written to, never cluster state (Principle VIII).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+  namespace: argocd
+  labels: { app.kubernetes.io/part-of: argocd }
+data:
+  service.webhook.grafana: |
+    url: http://kube-prometheus-stack-grafana.monitoring
+    basicAuth:
+      username: $grafana-username
+      password: $grafana-password
+    headers:
+      - name: Content-Type
+        value: application/json
+  service.webhook.loki: |
+    url: http://loki.monitoring:3100
+    headers:
+      - name: Content-Type
+        value: application/json
+  # service: the Application's name without its -dev / -prod suffix; version: the tag of its first
+  # image (for a service, the app repo commit it was built from; for a platform chart, its image
+  # version), else the revision; revision: the gitops commit (or chart version) that was synced;
+  # env: the destination namespace. Tested 2026-12-01 with `argocd admin notifications` on orders-dev.
+  template.app-deployed: |
+    webhook:
+      grafana:
+        method: POST
+        path: /api/annotations
+        body: |
+          {"text": "Deployed {{ .app.metadata.name }} {{ with .app.status.summary.images }}{{ index . 0 | splitList ":" | last | trunc 12 }}{{ else }}{{ $.app.status.sync.revision | trunc 7 }}{{ end }} (gitops {{ .app.status.sync.revision | trunc 7 }})",
+           "tags": ["deploy",
+                    "service:{{ .app.metadata.name | trimSuffix "-dev" | trimSuffix "-prod" }}",
+                    "version:{{ with .app.status.summary.images }}{{ index . 0 | splitList ":" | last | trunc 12 }}{{ else }}{{ $.app.status.sync.revision | trunc 7 }}{{ end }}",
+                    "env:{{ .app.spec.destination.namespace }}"]}
+      loki:
+        method: POST
+        path: /loki/api/v1/push
+        body: |
+          {"streams": [{"stream": {"namespace": "argocd", "service": "argocd-notifications", "level": "info", "event": "deployed"},
+            "values": [["{{ now.UnixNano }}", "{\"message\": \"deployed\", \"app\": \"{{ .app.metadata.name }}\", \"service\": \"{{ .app.metadata.name | trimSuffix "-dev" | trimSuffix "-prod" }}\", \"version\": \"{{ with .app.status.summary.images }}{{ index . 0 | splitList ":" | last | trunc 12 }}{{ else }}{{ $.app.status.sync.revision | trunc 7 }}{{ end }}\", \"revision\": \"{{ .app.status.sync.revision | trunc 7 }}\", \"env\": \"{{ .app.spec.destination.namespace }}\"}"]]}]}
+  trigger.on-deployed: |
+    - description: The Application's sync succeeded and it is Healthy; once per synced revision.
+      oncePer: app.status.sync.revision
+      send: [app-deployed]
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
+  subscriptions: |
+    - recipients: [grafana, loki]
+      triggers: [on-deployed]
