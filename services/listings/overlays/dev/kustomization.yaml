@@ -8,7 +8,7 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/rclaye/sv-listings
-    newTag: 4942da6ab3f03ecbdb84686af0f9d0da5cf56600
+    newTag: 616f31787c4f5340e3a77de8dff88a670fab8e65
 replicas:
   - { name: listings, count: 1 }
 patches:
