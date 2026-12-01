@@ -92,17 +92,31 @@ spec:
             annotations:
               traefik.ingress.kubernetes.io/router.entrypoints: websecure
               traefik.ingress.kubernetes.io/router.tls: "true"
+          # T085 (Ticket 4.4): a log line links to its trace, a trace to its log lines. The
+          # services write trace_id in their JSON lines; Alloy also keeps it as structured
+          # metadata (T125). $$ is Grafana provisioning's escape for a literal $.
           additionalDataSources:
             - name: Loki
               type: loki
               uid: loki
               url: http://loki.monitoring:3100
+              jsonData:
+                derivedFields:
+                  - name: TraceID
+                    matcherRegex: '"trace_id": ?"([0-9a-f]{32})"'
+                    datasourceUid: tempo
+                    url: "$${__value.raw}"
             - name: Tempo
               type: tempo
               uid: tempo
               url: http://tempo.monitoring:3200
               jsonData:
-                tracesToLogsV2: { datasourceUid: loki }
+                tracesToLogsV2:
+                  datasourceUid: loki
+                  spanStartTimeShift: "-5m"
+                  spanEndTimeShift: "5m"
+                  customQuery: true
+                  query: '{namespace=~"sv-.+"} | trace_id="$${__trace.traceId}"'
                 serviceMap: { datasourceUid: prometheus }
   destination:
     server: https://kubernetes.default.svc
