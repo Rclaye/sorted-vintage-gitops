@@ -1,5 +1,5 @@
 # Seed job (T051), sv-dev only: demo sellers in Keycloak linked to their Stripe test accounts, and
-# 50 listings with photos. Runs after every sync of seed-dev (an Argo CD PostSync hook); the dev
+# 50 listings with photos, and the traffic generator's 50 synthetic buyers (Ticket 4.2). Runs after every sync of seed-dev (an Argo CD PostSync hook); the dev
 # overlay makes a new image trigger a sync. It only creates what is missing. Meets the T026
 # policies: non-root, CPU and memory requests and limits, image from ghcr.io/rclaye/.
 # Label lab-live=true: the workstation's live pane follows its log.
@@ -43,6 +43,7 @@ spec:
             - { name: SELLERS_FILE, value: /etc/seed/sellers/sellers.json }
             - { name: VERIFY_DIR, value: /etc/seed/verify }
             - { name: BUYER_DIR, value: /etc/seed/buyer }
+            - { name: TRAFFIC_USERS_FILE, value: /etc/seed/traffic/users.json }
             - { name: LISTINGS_TOTAL, value: "50" }
           securityContext:
             allowPrivilegeEscalation: false
@@ -55,6 +56,7 @@ spec:
             - { name: sellers, mountPath: /etc/seed/sellers, readOnly: true }
             - { name: verify, mountPath: /etc/seed/verify, readOnly: true }
             - { name: buyer, mountPath: /etc/seed/buyer, readOnly: true }
+            - { name: traffic, mountPath: /etc/seed/traffic, readOnly: true }
             - { name: tls, mountPath: /etc/seed/tls, readOnly: true }
             - { name: tmp, mountPath: /tmp }
       volumes:
@@ -68,6 +70,10 @@ spec:
         # still runs before Terraform has created it; the seed image before Ticket 3.8 ignores it.
         - name: buyer
           secret: { secretName: verify-buyer, optional: true }
+        # Ticket 4.2 (T090): the traffic generator's 50 synthetic buyers (Terraform), created as
+        # buyers only. Optional, like verify-buyer: the Job still runs before Terraform makes it.
+        - name: traffic
+          secret: { secretName: traffic-users, optional: true }
         - name: tls
           configMap: { name: lab-tls-cert }
         - name: tmp

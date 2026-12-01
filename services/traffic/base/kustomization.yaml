@@ -1,0 +1,7 @@
+# Traffic generator (Ticket 4.2). Each overlay adds ConfigMap traffic-settings (the daily curve,
+# FR-022, and the purchase shares), so a rate changes only by pull request (Principle I).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - serviceaccount.yaml
+  - deployment.yaml
