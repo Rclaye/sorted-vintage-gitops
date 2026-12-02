@@ -8,7 +8,7 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/rclaye/sv-payments
-    newTag: 22a3ac46b1e08cb8f07f6aa0a414699c454c7303
+    newTag: 11337ca7f946dfd109d82cadcaa588578d30e97b
 replicas:
   - { name: payments, count: 1 }
 patches:
