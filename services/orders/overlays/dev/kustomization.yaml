@@ -30,11 +30,3 @@ patches:
         value:
           name: DATABASE_URL
           value: "postgresql://$(DB_USER):$(DB_PASSWORD)@pg-rw.sv-dev.svc:5432/orders?sslmode=require"
-      # Deliberate bad deploy for the AI explainer's scored incident 5 (Ticket 4.8, T126): a
-      # Payments address that does not exist. Reverted by the next pull request.
-      - op: test
-        path: /spec/template/spec/containers/0/env/11/name
-        value: PAYMENTS_URL
-      - op: replace
-        path: /spec/template/spec/containers/0/env/11/value
-        value: "http://payments-v2"
