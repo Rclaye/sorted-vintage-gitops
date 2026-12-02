@@ -129,6 +129,52 @@ panels = [
           "checkouts continue means the forwarder is silent (reconciliation then pays orders minutes late)."),
 ]
 
+# T123: the four SLOs in infra docs/slo.md, over a rolling 7-day window, measured at the BFF.
+BROWSE = f'{NS}, service="bff", method="GET", route=~"/|/search|/items/.+"'
+SLO_W = "7d"
+
+
+def good_ratio(sel: str, good: str) -> str:
+    return f"sum(increase({REQ}_{good}[{SLO_W}])) / sum(increase({REQ}_count{{{sel}}}[{SLO_W}]))"
+
+
+def available(sel: str) -> str:
+    return (
+        f'1 - (sum(increase({REQ}_count{{{sel}, status=~"5.."}}[{SLO_W}])) or vector(0)) '
+        f"/ sum(increase({REQ}_count{{{sel}}}[{SLO_W}]))"
+    )
+
+
+def fast(sel: str, le: str) -> str:
+    return good_ratio(sel, f'bucket{{{sel}, le="{le}"}}')
+
+
+def slo_stat(title, expr, objective, x, description):
+    return panel(
+        "stat", title, t(expr), x, 33, 5, 4, "percentunit", description, decimals=2,
+        fieldConfig={"defaults": {"unit": "percentunit", "min": 0, "max": 1, "thresholds": {
+            "mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "green", "value": objective}]}},
+            "overrides": []},
+    )
+
+
+panels += [
+    row("Service level objectives, last 7 days (docs/slo.md)", 32),
+    slo_stat("Browse availability", available(BROWSE), 0.999, 0, "GET /, /search, /items: not 5xx. Objective 99.9%."),
+    slo_stat("Browse ≤ 250 ms", fast(BROWSE, "0.25"), 0.99, 5, "Browse requests answered within 250 ms. Objective 99%."),
+    slo_stat("Checkout availability", available(BFF), 0.99, 10, "POST /checkout: not 5xx. Objective 99%."),
+    slo_stat("Checkout ≤ 2.5 s", fast(BFF, "2.5"), 0.95, 15,
+             "Checkouts answered within 2.5 s (the nearest bucket to SC-002's 2 s). Objective 95%."),
+    panel("stat", "Checkout error budget left",
+          t(f'1 - ((sum(increase({REQ}_count{{{BFF}, status=~"5.."}}[{SLO_W}])) or vector(0)) '
+            f"/ sum(increase({REQ}_count{{{BFF}}}[{SLO_W}]))) / 0.01"),
+          20, 33, 4, 4, "percentunit",
+          "Share of the week's 1% checkout error budget not yet spent. Below 0 means the objective is missed.",
+          decimals=0, fieldConfig={"defaults": {"unit": "percentunit", "thresholds": {"mode": "absolute", "steps": [
+              {"color": "red", "value": None}, {"color": "orange", "value": 0}, {"color": "green", "value": 0.25}]}},
+              "overrides": []}),
+]
+
 dashboard = {
     "uid": "sv-checkout",
     "title": "Checkout path",
@@ -136,7 +182,7 @@ dashboard = {
     "tags": ["sorted-vintage", "checkout"],
     "timezone": "utc",
     "schemaVersion": 39,
-    "version": 1,
+    "version": 2,
     "editable": False,
     "refresh": "30s",
     "time": {"from": "now-6h", "to": "now"},
