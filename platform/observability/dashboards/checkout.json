@@ -1,0 +1,770 @@
+{
+  "uid": "sv-checkout",
+  "title": "Checkout path",
+  "description": "One purchase from the BFF to the emails, with deploys marked (T087, Ticket 4.4).",
+  "tags": [
+    "sorted-vintage",
+    "checkout"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(http_server_request_duration_seconds_count{service=\"bff\"}, namespace)",
+          "refId": "ns"
+        },
+        "definition": "label_values(http_server_request_duration_seconds_count{service=\"bff\"}, namespace)",
+        "current": {
+          "text": "sv-dev",
+          "value": "sv-dev"
+        },
+        "refresh": 1,
+        "sort": 1
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "iconColor": "orange",
+        "name": "Deploys",
+        "target": {
+          "type": "tags",
+          "tags": [
+            "deploy",
+            "env:$namespace"
+          ],
+          "matchAny": false,
+          "limit": 100
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Checkout at the front door (BFF)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Checkouts per minute",
+      "description": "POST /checkout/{listing_id} at the BFF, last 5 minutes, any status.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[5m])) * 60",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 1
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Checkout server errors",
+      "description": "Share of BFF checkouts answered 5xx, last 5 minutes. A declined card is not an error.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\", status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[5m]))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 1
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Checkout p95",
+      "description": "95th percentile of the BFF's checkout, last 5 minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[5m])))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Emails sent, last hour",
+      "description": "Buyer and seller emails Notifications sent in the last hour.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(notifications_emails_total{namespace=\"$namespace\", result=\"sent\"}[1h]))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 0
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "BFF checkouts per minute, by status",
+      "description": "200 is a checkout page with a payment form; 303 a redirect (sign-in, or the item is no longer for sale); 5xx a failure.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (status) (rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{status}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "BFF checkout latency",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "legendFormat": "p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[$__rate_interval])))"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "legendFormat": "p50",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[$__rate_interval])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Each step of a purchase",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Requests per minute, by step",
+      "description": "One line per POST in a purchase, in order. A step that drops to 0 while the BFF still takes checkouts is where purchases stop (a silent Stripe forwarder shows as no webhooks).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[$__rate_interval])) * 60",
+          "legendFormat": "bff /checkout/{listing_id}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/listings/{id}/reservations\"}[$__rate_interval])) * 60",
+          "legendFormat": "listings /listings/{id}/reservations",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders\"}[$__rate_interval])) * 60",
+          "legendFormat": "orders /orders",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/payment-intents\"}[$__rate_interval])) * 60",
+          "legendFormat": "payments /payment-intents",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/webhooks/stripe\"}[$__rate_interval])) * 60",
+          "legendFormat": "payments /webhooks/stripe",
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders/{order_id}/payment-result\"}[$__rate_interval])) * 60",
+          "legendFormat": "orders /orders/{order_id}/payment-result",
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/reservations/{id}/consume\"}[$__rate_interval])) * 60",
+          "legendFormat": "listings /reservations/{id}/consume",
+          "refId": "G"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Server errors, by step",
+      "description": "Share of 5xx answers at each step.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[$__rate_interval]))",
+          "legendFormat": "bff /checkout/{listing_id}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/listings/{id}/reservations\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/listings/{id}/reservations\"}[$__rate_interval]))",
+          "legendFormat": "listings /listings/{id}/reservations",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders\"}[$__rate_interval]))",
+          "legendFormat": "orders /orders",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/payment-intents\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/payment-intents\"}[$__rate_interval]))",
+          "legendFormat": "payments /payment-intents",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/webhooks/stripe\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/webhooks/stripe\"}[$__rate_interval]))",
+          "legendFormat": "payments /webhooks/stripe",
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders/{order_id}/payment-result\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders/{order_id}/payment-result\"}[$__rate_interval]))",
+          "legendFormat": "orders /orders/{order_id}/payment-result",
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/reservations/{id}/consume\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/reservations/{id}/consume\"}[$__rate_interval]))",
+          "legendFormat": "listings /reservations/{id}/consume",
+          "refId": "G"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "p95 latency, by step",
+      "description": "The BFF's checkout includes Listings, Orders and Payments, and Payments includes Stripe.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[$__rate_interval])))",
+          "legendFormat": "bff /checkout/{listing_id}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/listings/{id}/reservations\"}[$__rate_interval])))",
+          "legendFormat": "listings /listings/{id}/reservations",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders\"}[$__rate_interval])))",
+          "legendFormat": "orders /orders",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/payment-intents\"}[$__rate_interval])))",
+          "legendFormat": "payments /payment-intents",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/webhooks/stripe\"}[$__rate_interval])))",
+          "legendFormat": "payments /webhooks/stripe",
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"orders\", method=\"POST\", route=\"/orders/{order_id}/payment-result\"}[$__rate_interval])))",
+          "legendFormat": "orders /orders/{order_id}/payment-result",
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"listings\", method=\"POST\", route=\"/reservations/{id}/consume\"}[$__rate_interval])))",
+          "legendFormat": "listings /reservations/{id}/consume",
+          "refId": "G"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "After payment",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Emails per minute",
+      "description": "Confirmation to the buyer and sale email to the seller, once each paid order.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (template, result) (rate(notifications_emails_total{namespace=\"$namespace\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{template}} {{result}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Stripe webhooks per minute, by status",
+      "description": "Payment events Stripe sends through the forwarder. 400 is a refused signature; none at all while checkouts continue means the forwarder is silent (reconciliation then pays orders minutes late).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (status) (rate(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"payments\", method=\"POST\", route=\"/webhooks/stripe\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{status}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}
