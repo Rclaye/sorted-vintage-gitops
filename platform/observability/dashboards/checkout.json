@@ -8,7 +8,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -765,6 +765,311 @@
           "mode": "multi"
         }
       }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Service level objectives, last 7 days (docs/slo.md)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Browse availability",
+      "description": "GET /, /search, /items: not 5xx. Objective 99.9%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1 - (sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"GET\", route=~\"/|/search|/items/.+\", status=~\"5..\"}[7d])) or vector(0)) / sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"GET\", route=~\"/|/search|/items/.+\"}[7d]))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.999
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 2
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Browse \u2264 250 ms",
+      "description": "Browse requests answered within 250 ms. Objective 99%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 33,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"bff\", method=\"GET\", route=~\"/|/search|/items/.+\", le=\"0.25\"}[7d])) / sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"GET\", route=~\"/|/search|/items/.+\"}[7d]))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.99
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 2
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Checkout availability",
+      "description": "POST /checkout: not 5xx. Objective 99%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 33,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1 - (sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\", status=~\"5..\"}[7d])) or vector(0)) / sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[7d]))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.99
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 2
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Checkout \u2264 2.5 s",
+      "description": "Checkouts answered within 2.5 s (the nearest bucket to SC-002's 2 s). Objective 95%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 33,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(http_server_request_duration_seconds_bucket{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\", le=\"2.5\"}[7d])) / sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[7d]))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 2
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Checkout error budget left",
+      "description": "Share of the week's 1% checkout error budget not yet spent. Below 0 means the objective is missed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 33,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1 - ((sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\", status=~\"5..\"}[7d])) or vector(0)) / sum(increase(http_server_request_duration_seconds_count{namespace=\"$namespace\", service=\"bff\", method=\"POST\", route=\"/checkout/{listing_id}\"}[7d]))) / 0.01",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 0.25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "decimals": 0
     }
   ]
 }
