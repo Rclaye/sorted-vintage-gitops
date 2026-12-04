@@ -144,6 +144,8 @@ spec:
         fullnameOverride: loki
         loki:
           auth_enabled: false
+          # No anonymous usage reports to Grafana Labs: the lab makes no calls it doesn't need.
+          analytics: { reporting_enabled: false }
           commonConfig: { replication_factor: 1 }
           storage: { type: filesystem }
           schemaConfig:
@@ -204,6 +206,14 @@ spec:
           # At 512 Mi Tempo sat at ~492 MB, stopped answering /ready after about 30 minutes and was
           # killed by its liveness probe (12 restarts in 3 days; 2026-11-07, as Grafana in #25).
           # 1 Gi leaves room for 72 h of traces; the CPU limit keeps it from taking the node.
+          # At 1 Gi it still restarted 12 times a day once traffic ran (2026-12-03), peaking at
+          # ~1.06 GB each time: the chart's default 1 GiB memory ballast held off garbage collection
+          # until the heap neared twice that. No ballast, and a Go soft limit under the hard one.
+          memBallastSizeMbs: 0
+          extraEnv:
+            - { name: GOMEMLIMIT, value: 800MiB }
+          # No anonymous usage reports to Grafana Labs.
+          reportingEnabled: false
           resources:
             requests: { cpu: 50m, memory: 384Mi }
             limits: { cpu: "1", memory: 1Gi }
