@@ -10,7 +10,9 @@
 #
 # Scope: pods in sv-dev and sv-prod, images under ghcr.io/rclaye/ only. Platform and data-store
 # images (CloudNativePG, RabbitMQ, Garage, Mailpit) are not ours to sign; restrict-image-registry
-# binds them to their upstream images instead.
+# binds them to their upstream images instead. One exception inside ghcr.io/rclaye/:
+#   ghcr.io/rclaye/stripe-cli  Stripe's own CLI image, copied by the app repo's mirror.yml for the
+#                              stripe-forwarder; not built by build.yml, so never signed by it
 #
 # Choices while in Audit:
 #   failurePolicy Ignore  a Sigstore or GHCR outage must not block pods while this only reports
@@ -57,16 +59,19 @@ spec:
           identities:
             - issuer: https://token.actions.githubusercontent.com
               subject: https://github.com/Rclaye/sorted-vintage-app/.github/workflows/build.yml@refs/heads/main
+  variables:
+    - name: ours
+      expression: >-
+        images.containers.filter(i,
+          i.startsWith('ghcr.io/rclaye/') && !i.startsWith('ghcr.io/rclaye/stripe-cli'))
   attestations:
     - name: sbom
       intoto:
         type: https://spdx.dev/Document
   validations:
     - expression: >-
-        images.containers.filter(i, i.startsWith('ghcr.io/rclaye/')).all(i,
-          verifyImageSignatures(i, [attestors.build]) > 0)
+        variables.ours.all(i, verifyImageSignatures(i, [attestors.build]) > 0)
       message: An app image is not signed by the app repo's build workflow on main
     - expression: >-
-        images.containers.filter(i, i.startsWith('ghcr.io/rclaye/')).all(i,
-          verifyAttestationSignatures(i, attestations.sbom, [attestors.build]) > 0)
+        variables.ours.all(i, verifyAttestationSignatures(i, attestations.sbom, [attestors.build]) > 0)
       message: An app image has no SBOM attestation signed by the app repo's build workflow on main
