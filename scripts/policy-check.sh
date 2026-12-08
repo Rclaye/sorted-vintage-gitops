@@ -4,7 +4,9 @@
 #   1. kyverno test: every manifest in tests/policy/bad fails its rule, tests/policy/good passes.
 #   2. Render every overlay under services/ and platform/; each must set namespace: sv-<env>.
 #   3. kubeconform: rendered overlays and test manifests are valid Kubernetes objects.
-#   4. kyverno apply: every rendered overlay passes every policy.
+#   4. kyverno apply: every rendered overlay passes every ValidatingPolicy. The
+#      ImageValidatingPolicy (verify-image-signatures) runs only at admission: it needs the
+#      registry and Sigstore, which this offline check of rendered manifests does not have.
 # Every overlay is rendered, not only the changed ones: it takes seconds and also catches a
 # policy change that breaks a manifest nobody touched.
 set -euo pipefail
@@ -38,6 +40,11 @@ kubeconform -strict -summary -ignore-missing-schemas \
   "${rendered[@]}" tests/policy/good tests/policy/bad
 
 echo "== kyverno apply"
+policies=()
+for p in policies/*.yaml; do
+  if grep -q '^kind: ValidatingPolicy$' "$p"; then policies+=("$p"); fi
+done
+echo "policies: ${policies[*]}"
 args=()
 for f in "${rendered[@]}"; do args+=(--resource "$f"); done
-kyverno apply policies/ --values-file tests/policy/values.yaml "${args[@]}"
+kyverno apply "${policies[@]}" --values-file tests/policy/values.yaml "${args[@]}"
