@@ -27,3 +27,9 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: PUBLIC_BASE_URL, value: "https://prod.sortedvtg.lan:8443" }
+      # Wait 5 s before stopping on shutdown, so Traefik stops sending requests to a pod that is
+      # going away before it goes (T082's rollback got one 504 in the swap). In dev since gitops
+      # #112: restarts under load went from 6 to 8 failed requests to none.
+      - op: add
+        path: /spec/template/spec/containers/0/lifecycle
+        value: { preStop: { sleep: { seconds: 5 } } }
