@@ -1,0 +1,72 @@
+# App images are signed by the app repo's build workflow on main and carry their SBOM (T122,
+# Ticket 4.5). build.yml signs each pushed image by digest with cosign keyless signing (GitHub
+# OIDC, no stored key) and attests its SPDX SBOM; this checks both at admission against that
+# workflow's identity, so an image signed from a branch or another workflow does not count.
+# Proved by the 2026-12-04 spike (infra sprints/sprint-4/spikes.md).
+#
+# Audit, not Deny, until every running app image is signed: prod's images are signed only when
+# they are next promoted. Findings are in the Kyverno admission controller's log, shipped to
+# Loki: {namespace="kyverno"} |= "image verification failed". Deny is a later one-line change.
+#
+# Scope: pods in sv-dev and sv-prod, images under ghcr.io/rclaye/ only. Platform and data-store
+# images (CloudNativePG, RabbitMQ, Garage, Mailpit) are not ours to sign; restrict-image-registry
+# binds them to their upstream images instead.
+#
+# Choices while in Audit:
+#   failurePolicy Ignore  a Sigstore or GHCR outage must not block pods while this only reports
+#   mutateDigest false    pods keep the image reference Argo CD gave them
+#   autogen off           checked on pods only, not again on each Deployment and ReplicaSet
+# Kyverno needs outbound access to GHCR and Sigstore's TUF and Rekor; it costs about 2 s per new
+# image digest at admission. Not in `kyverno apply` in CI (scripts/policy-check.sh): it needs the
+# registry and Sigstore, which an offline check of rendered manifests does not have.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signatures
+  annotations:
+    policies.kyverno.io/title: App images signed by build.yml on main, with an SBOM
+spec:
+  validationActions: [Audit]
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 15
+  validationConfigurations:
+    mutateDigest: false
+    verifyDigest: false
+    required: false
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [sv-dev, sv-prod]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "ghcr.io/rclaye/*"
+  attestors:
+    - name: build
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/Rclaye/sorted-vintage-app/.github/workflows/build.yml@refs/heads/main
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://spdx.dev/Document
+  validations:
+    - expression: >-
+        images.containers.filter(i, i.startsWith('ghcr.io/rclaye/')).all(i,
+          verifyImageSignatures(i, [attestors.build]) > 0)
+      message: An app image is not signed by the app repo's build workflow on main
+    - expression: >-
+        images.containers.filter(i, i.startsWith('ghcr.io/rclaye/')).all(i,
+          verifyAttestationSignatures(i, attestations.sbom, [attestors.build]) > 0)
+      message: An app image has no SBOM attestation signed by the app repo's build workflow on main
