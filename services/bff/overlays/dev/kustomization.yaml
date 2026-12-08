@@ -26,3 +26,9 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: PUBLIC_BASE_URL, value: "https://dev.sortedvtg.lan:8443" }
+      # Wait 5 s before stopping on shutdown, so Traefik stops sending requests to a pod that is
+      # going away before it goes (T082's rollback got one 504 in the swap). Kubernetes' own sleep
+      # action, no shell needed. Dev first; prod through its own overlay and prod-gate.
+      - op: add
+        path: /spec/template/spec/containers/0/lifecycle
+        value: { preStop: { sleep: { seconds: 5 } } }
