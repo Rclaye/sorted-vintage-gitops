@@ -219,6 +219,11 @@ spec:
           # At 1 Gi it still restarted 12 times a day once traffic ran (2026-12-03), peaking at
           # ~1.06 GB each time: the chart's default 1 GiB memory ballast held off garbage collection
           # until the heap neared twice that. No ballast, and a Go soft limit under the hard one.
+          # Since then (2026-12-04 to 12-12) no restart, but the working set peaked at 993 MiB of the
+          # 1 Gi limit. Most of the gap is page cache from Tempo's block files, which the kernel can
+          # reclaim; the process itself (RSS) peaked at 799 MiB, at GOMEMLIMIT. GOMEMLIMIT is a soft
+          # target the Go runtime can pass under load, so the limit goes to 1280 Mi: about 480 Mi
+          # above the target. The request stays, so the memory budget is unchanged.
           memBallastSizeMbs: 0
           extraEnv:
             - { name: GOMEMLIMIT, value: 800MiB }
@@ -226,7 +231,7 @@ spec:
           reportingEnabled: false
           resources:
             requests: { cpu: 50m, memory: 384Mi }
-            limits: { cpu: "1", memory: 1Gi }
+            limits: { cpu: "1", memory: 1280Mi }
         persistence: { enabled: true, size: 5Gi }
   destination:
     server: https://kubernetes.default.svc
