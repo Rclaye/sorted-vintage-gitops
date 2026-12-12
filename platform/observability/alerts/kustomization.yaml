@@ -6,3 +6,4 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - platform-restarts.yaml
+  - slo-burn.yaml

@@ -1,0 +1,110 @@
+# Burn-rate alerts for the four SLOs in infra docs/slo.md (T123, Ticket 5.3). The SLIs are
+# request ratios at the BFF over a rolling 7-day window (research R22); these rules record the
+# ratio of bad requests over short windows and alert when the error budget burns too fast.
+#
+# Recording rules: slo:<sli>:bad_ratio_rate<window>, per namespace (sv-dev, sv-prod), for 5m, 30m,
+# 1h and 6h. "Bad" is a 5xx for availability, and an answer slower than the bound for latency
+# (250 ms browse, 2.5 s checkout: the histogram's own buckets). No traffic, no ratio, no alert:
+# the lab being off, or prod with no checkouts, is silent (R22).
+#
+# Alerts, two per SLI (the multi-window, multi-burn-rate pattern):
+#   fast  burn rate over 14.4 for both 1h and 5m: 8.6% of the week's budget in an hour
+#   slow  burn rate over 6 for both 6h and 30m: 21% of the week's budget in six hours
+# The long window says the burn is real, the short one that it is still happening, so an alert
+# clears within minutes of the fix. Burn rate = bad ratio / (1 - objective).
+# At dev's traffic (about 47 checkouts and 12,000 browse requests an hour, 2026-12-12) the fast
+# checkout alert needs about 7 failed checkouts in an hour, one of them in the last 5 minutes.
+#
+# T058's 1,000-checkout burst (verify_sprint3.sh, workstation only) is not excluded: its refusals
+# are 303s, not errors, and if it makes checkout fail or slow that is real.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-burn
+spec:
+  groups:
+    - name: slo-ratios
+      interval: 30s
+      rules:
+        - record: slo:browse_availability:bad_ratio_rate5m
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+", status=~"5.."}[5m])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[5m])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[5m]))'
+        - record: slo:browse_availability:bad_ratio_rate30m
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+", status=~"5.."}[30m])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[30m])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[30m]))'
+        - record: slo:browse_availability:bad_ratio_rate1h
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+", status=~"5.."}[1h])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[1h])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[1h]))'
+        - record: slo:browse_availability:bad_ratio_rate6h
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+", status=~"5.."}[6h])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[6h])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[6h]))'
+        - record: slo:browse_latency:bad_ratio_rate5m
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="GET", route=~"/|/search|/items/.+", le="0.25"}[5m])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[5m]))'
+        - record: slo:browse_latency:bad_ratio_rate30m
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="GET", route=~"/|/search|/items/.+", le="0.25"}[30m])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[30m]))'
+        - record: slo:browse_latency:bad_ratio_rate1h
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="GET", route=~"/|/search|/items/.+", le="0.25"}[1h])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[1h]))'
+        - record: slo:browse_latency:bad_ratio_rate6h
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="GET", route=~"/|/search|/items/.+", le="0.25"}[6h])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="GET", route=~"/|/search|/items/.+"}[6h]))'
+        - record: slo:checkout_availability:bad_ratio_rate5m
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}", status=~"5.."}[5m])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[5m])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[5m]))'
+        - record: slo:checkout_availability:bad_ratio_rate30m
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}", status=~"5.."}[30m])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[30m])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[30m]))'
+        - record: slo:checkout_availability:bad_ratio_rate1h
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}", status=~"5.."}[1h])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[1h])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[1h]))'
+        - record: slo:checkout_availability:bad_ratio_rate6h
+          expr: '(sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}", status=~"5.."}[6h])) or sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[6h])) * 0) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[6h]))'
+        - record: slo:checkout_latency:bad_ratio_rate5m
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="POST", route="/checkout/{listing_id}", le="2.5"}[5m])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[5m]))'
+        - record: slo:checkout_latency:bad_ratio_rate30m
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="POST", route="/checkout/{listing_id}", le="2.5"}[30m])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[30m]))'
+        - record: slo:checkout_latency:bad_ratio_rate1h
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="POST", route="/checkout/{listing_id}", le="2.5"}[1h])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[1h]))'
+        - record: slo:checkout_latency:bad_ratio_rate6h
+          expr: '1 - sum by (namespace) (rate(http_server_request_duration_seconds_bucket{service="bff", method="POST", route="/checkout/{listing_id}", le="2.5"}[6h])) / sum by (namespace) (rate(http_server_request_duration_seconds_count{service="bff", method="POST", route="/checkout/{listing_id}"}[6h]))'
+    - name: slo-burn
+      rules:
+        - alert: BrowseAvailabilityFastBurn
+          expr: slo:browse_availability:bad_ratio_rate1h > 0.0144 and slo:browse_availability:bad_ratio_rate5m > 0.0144
+          labels: { severity: critical, slo: browse_availability }
+          annotations:
+            summary: "Browse availability in {{ $labels.namespace }}: {{ $value | humanizePercentage }} 5xx answers over 1h, fast burn"
+            description: "Browse's error budget (0.1% over 7 days, objective 99.9%) is burning at over 14.4x: more than 1.44% of requests bad over both 1h and 5m. See the Checkout path dashboard's SLO row and docs/slo.md."
+        - alert: BrowseAvailabilitySlowBurn
+          expr: slo:browse_availability:bad_ratio_rate6h > 0.006 and slo:browse_availability:bad_ratio_rate30m > 0.006
+          labels: { severity: warning, slo: browse_availability }
+          annotations:
+            summary: "Browse availability in {{ $labels.namespace }}: {{ $value | humanizePercentage }} 5xx answers over 6h, slow burn"
+            description: "Browse's error budget (0.1% over 7 days, objective 99.9%) is burning at over 6x: more than 0.6% of requests bad over both 6h and 30m. See the Checkout path dashboard's SLO row and docs/slo.md."
+        - alert: BrowseLatencyFastBurn
+          expr: slo:browse_latency:bad_ratio_rate1h > 0.144 and slo:browse_latency:bad_ratio_rate5m > 0.144
+          labels: { severity: critical, slo: browse_latency }
+          annotations:
+            summary: "Browse latency in {{ $labels.namespace }}: {{ $value | humanizePercentage }} answers slower than 250 ms over 1h, fast burn"
+            description: "Browse's error budget (1% over 7 days, objective 99%) is burning at over 14.4x: more than 14.4% of requests bad over both 1h and 5m. See the Checkout path dashboard's SLO row and docs/slo.md."
+        - alert: BrowseLatencySlowBurn
+          expr: slo:browse_latency:bad_ratio_rate6h > 0.06 and slo:browse_latency:bad_ratio_rate30m > 0.06
+          labels: { severity: warning, slo: browse_latency }
+          annotations:
+            summary: "Browse latency in {{ $labels.namespace }}: {{ $value | humanizePercentage }} answers slower than 250 ms over 6h, slow burn"
+            description: "Browse's error budget (1% over 7 days, objective 99%) is burning at over 6x: more than 6% of requests bad over both 6h and 30m. See the Checkout path dashboard's SLO row and docs/slo.md."
+        - alert: CheckoutAvailabilityFastBurn
+          expr: slo:checkout_availability:bad_ratio_rate1h > 0.144 and slo:checkout_availability:bad_ratio_rate5m > 0.144
+          labels: { severity: critical, slo: checkout_availability }
+          annotations:
+            summary: "Checkout availability in {{ $labels.namespace }}: {{ $value | humanizePercentage }} 5xx answers over 1h, fast burn"
+            description: "Checkout's error budget (1% over 7 days, objective 99%) is burning at over 14.4x: more than 14.4% of requests bad over both 1h and 5m. See the Checkout path dashboard's SLO row and docs/slo.md."
+        - alert: CheckoutAvailabilitySlowBurn
+          expr: slo:checkout_availability:bad_ratio_rate6h > 0.06 and slo:checkout_availability:bad_ratio_rate30m > 0.06
+          labels: { severity: warning, slo: checkout_availability }
+          annotations:
+            summary: "Checkout availability in {{ $labels.namespace }}: {{ $value | humanizePercentage }} 5xx answers over 6h, slow burn"
+            description: "Checkout's error budget (1% over 7 days, objective 99%) is burning at over 6x: more than 6% of requests bad over both 6h and 30m. See the Checkout path dashboard's SLO row and docs/slo.md."
+        - alert: CheckoutLatencyFastBurn
+          expr: slo:checkout_latency:bad_ratio_rate1h > 0.72 and slo:checkout_latency:bad_ratio_rate5m > 0.72
+          labels: { severity: critical, slo: checkout_latency }
+          annotations:
+            summary: "Checkout latency in {{ $labels.namespace }}: {{ $value | humanizePercentage }} answers slower than 2.5 s over 1h, fast burn"
+            description: "Checkout's error budget (5% over 7 days, objective 95%) is burning at over 14.4x: more than 72% of requests bad over both 1h and 5m. See the Checkout path dashboard's SLO row and docs/slo.md."
+        - alert: CheckoutLatencySlowBurn
+          expr: slo:checkout_latency:bad_ratio_rate6h > 0.3 and slo:checkout_latency:bad_ratio_rate30m > 0.3
+          labels: { severity: warning, slo: checkout_latency }
+          annotations:
+            summary: "Checkout latency in {{ $labels.namespace }}: {{ $value | humanizePercentage }} answers slower than 2.5 s over 6h, slow burn"
+            description: "Checkout's error budget (5% over 7 days, objective 95%) is burning at over 6x: more than 30% of requests bad over both 6h and 30m. See the Checkout path dashboard's SLO row and docs/slo.md."
