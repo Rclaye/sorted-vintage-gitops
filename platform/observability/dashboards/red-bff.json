@@ -126,7 +126,17 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none"
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
         },
         "overrides": []
       },
@@ -138,8 +148,7 @@
         },
         "colorMode": "value",
         "graphMode": "area"
-      },
-      "decimals": 1
+      }
     },
     {
       "id": 3,
@@ -186,7 +195,8 @@
                 "value": 0.05
               }
             ]
-          }
+          },
+          "decimals": 2
         },
         "overrides": []
       },
@@ -198,8 +208,7 @@
         },
         "colorMode": "value",
         "graphMode": "area"
-      },
-      "decimals": 2
+      }
     },
     {
       "id": 4,
@@ -229,7 +238,16 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },

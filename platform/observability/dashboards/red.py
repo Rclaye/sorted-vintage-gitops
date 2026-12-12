@@ -37,7 +37,19 @@ def t(expr, legend="", ref="A"):
     return [{"datasource": PROM, "expr": expr, "legendFormat": legend, "refId": ref}]
 
 
-def panel(ids, kind, title, targets, x, y, w, h, unit=None, description="", **extra):
+# A count is neither good nor bad, so stats without their own thresholds draw in one neutral colour
+# (Grafana's default turns anything over 80 red).
+NEUTRAL = {"mode": "absolute", "steps": [{"color": "blue", "value": None}]}
+
+
+def panel(ids, kind, title, targets, x, y, w, h, unit=None, description="", decimals=None, **extra):
+    defaults = {"unit": unit} if unit else {}
+    if kind == "stat":
+        defaults["thresholds"] = NEUTRAL
+    field_config = extra.pop("fieldConfig", {"defaults": {}, "overrides": []})
+    field_config["defaults"] = {**defaults, **field_config["defaults"]}
+    if decimals is not None:
+        field_config["defaults"]["decimals"] = decimals
     p = {
         "id": ids(),
         "type": kind,
@@ -46,7 +58,7 @@ def panel(ids, kind, title, targets, x, y, w, h, unit=None, description="", **ex
         "datasource": PROM,
         "gridPos": {"x": x, "y": y, "w": w, "h": h},
         "targets": targets,
-        "fieldConfig": {"defaults": {"unit": unit} if unit else {}, "overrides": []},
+        "fieldConfig": field_config,
         "options": {},
     }
     if kind == "timeseries":
@@ -180,9 +192,8 @@ def notifications_dashboard():
               decimals=2, fieldConfig=error_thresholds()),
         panel(ids, "text", "Duration", [], 16, 1, 8, 4,
               options={"mode": "markdown", "content":
-                       "Notifications records no send duration. It reads paid-order events from RabbitMQ, "
-                       "so a slow send delays the queue, not a user. Its trace spans in Tempo show "
-                       "the time per email."}),
+                       "No send duration is recorded: a slow send delays the queue, not a user. "
+                       "Tempo's spans show the time per email."}),
         row(ids, "Rate", 5),
         panel(ids, "timeseries", "Send attempts per minute, by email and result",
               t(f"sum by (template, result) (rate({m}{{{sel}}}[$__rate_interval])) * 60",

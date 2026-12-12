@@ -126,7 +126,17 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none"
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -138,8 +148,7 @@
         },
         "colorMode": "value",
         "graphMode": "area"
-      },
-      "decimals": 0
+      }
     },
     {
       "id": 3,
@@ -186,7 +195,8 @@
                 "value": 0.05
               }
             ]
-          }
+          },
+          "decimals": 2
         },
         "overrides": []
       },
@@ -198,8 +208,7 @@
         },
         "colorMode": "value",
         "graphMode": "area"
-      },
-      "decimals": 2
+      }
     },
     {
       "id": 4,
@@ -223,7 +232,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Notifications records no send duration. It reads paid-order events from RabbitMQ, so a slow send delays the queue, not a user. Its trace spans in Tempo show the time per email."
+        "content": "No send duration is recorded: a slow send delays the queue, not a user. Tempo's spans show the time per email."
       }
     },
     {
