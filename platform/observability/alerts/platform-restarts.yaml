@@ -1,0 +1,19 @@
+# A platform pod that keeps restarting (Ticket 5.2, the Tempo lesson). In Sprint 4 Tempo restarted
+# 12 times a day for two days at its memory limit before anyone looked; it never sat in
+# CrashLoopBackOff long enough for the built-in KubePodCrashLooping (15 min in back-off) to fire.
+# This counts restarts instead: 3 or more in an hour, any container outside the shops' sv-*
+# namespaces. It clears when the last hour holds fewer than 3.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-restarts
+spec:
+  groups:
+    - name: platform-restarts
+      rules:
+        - alert: PlatformPodRestarting
+          expr: changes(kube_pod_container_status_restarts_total{namespace!~"sv-.*"}[1h]) >= 3
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) restarted {{ $value }} times in the last hour"
+            description: "A platform container is restarting repeatedly. Check its last termination reason (kubectl describe pod) for OOMKilled or a failing probe."
