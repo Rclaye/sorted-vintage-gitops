@@ -7,7 +7,7 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/rclaye/sv-notifications
-    newTag: cf19e8918cc3396a701c2af4b0e45a5075b3602c
+    newTag: 4b51cb588775f9761d443e32b2919016a0e411dc
 replicas:
   - { name: notifications, count: 1 }
 patches:
