@@ -1,6 +1,10 @@
 # Prod approval gate (T080, ADR-0002). prod-gate is a required check on main:
-#   - no file under services/*/overlays/prod/ changed: it passes at once;
+#   - prod is unchanged: it passes at once;
 #   - otherwise it runs in the GitHub Environment "prod", which waits for the owner's approval.
+# "Prod changed" means a file under services/*/overlays/prod/ changed, or any prod overlay
+# (services/*/overlays/prod, platform/*/overlays/prod) renders differently at the head than where
+# the branch started (scripts/prod-changes.sh). The second catches a change to a shared base/ or
+# component that reaches prod without touching overlays/prod/ (found 2026-12-08, Sprint 4 retro).
 # Pull request approvals stay at zero, because GitHub does not let an author approve their own
 # pull request; the environment approval is the human gate.
 # Bot pull requests merge on their own once checks pass (auto-merge), so the changes job also
@@ -20,10 +24,21 @@ jobs:
     runs-on: ubuntu-24.04-arm
     outputs:
       prod: ${{ steps.diff.outputs.prod }}
+    env:
+      KUSTOMIZE_VERSION: v5.8.3
+      KUSTOMIZE_SHA256: 9867b76482cfc6d25b546abc1d2b5a32bd137505aba640649b4b378f64f6d68f
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Install kustomize (pinned, checksum-verified)
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          curl -fsSL -o kustomize.tgz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_arm64.tar.gz"
+          echo "$KUSTOMIZE_SHA256  kustomize.tgz" | sha256sum -c -
+          tar -xzf kustomize.tgz -C "$bin" kustomize
+          echo "$bin" >> "$GITHUB_PATH"
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -33,7 +48,11 @@ jobs:
           set -euo pipefail
           git diff --name-only "$BASE...$HEAD" > changed.txt
           cat changed.txt
-          if grep -Eq '^services/[^/]+/overlays/prod/' changed.txt; then
+          scripts/prod-changes.sh "$BASE" "$HEAD" > rendered.txt
+          if [ -s rendered.txt ]; then
+            echo "Prod overlays that render differently:"; cat rendered.txt
+          fi
+          if grep -Eq '^services/[^/]+/overlays/prod/' changed.txt || [ -s rendered.txt ]; then
             echo "prod=true" >> "$GITHUB_OUTPUT"
           else
             echo "prod=false" >> "$GITHUB_OUTPUT"
