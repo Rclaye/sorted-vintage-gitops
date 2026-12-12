@@ -23,6 +23,16 @@ spec:
         kubeControllerManager: { enabled: false }
         kubeScheduler: { enabled: false }
         kubeProxy: { enabled: false }
+        # NodeClockNotSynchronising can never clear here: it reads the kernel's own sync flag, and
+        # Docker Desktop sets the node VM's clock from the Mac without a sync daemon in the VM, so the
+        # kernel always reports unsynchronised (sync_status 0, maxerror 16 s). Measured 2026-12-12: the
+        # node within a few ms of the lab host, the lab host 14 ms from time.apple.com, and
+        # node_timex_offset_seconds 0 for 7 days. NodeClockSkewDetected, which reads the offset
+        # itself, stays on. The clock jumps that restarted cert-manager 449 times came from the lab
+        # host sleeping and stopped with sleep off on 2026-12-02.
+        defaultRules:
+          disabled:
+            NodeClockNotSynchronising: true
         prometheus:
           prometheusSpec:
             retention: 7d
