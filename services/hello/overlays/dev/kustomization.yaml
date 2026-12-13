@@ -1,0 +1,36 @@
+# The build workflow (T029) rewrites newTag with the git SHA of the image it pushed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sv-dev
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/rclaye/sv-hello
+    newTag: unset
+# Replicas: 0 until the build workflow's first dev deploy raises it to 1 (set-image-tag.py --first-replicas).
+replicas:
+  - { name: hello, count: 0 }
+patches:
+  - target: { kind: Deployment, name: hello }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: ENV, value: dev }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: JWT_ISSUER, value: "https://auth.sortedvtg.lan:8443/realms/sv-dev" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: JWKS_URL, value: "http://keycloak-http.keycloak.svc.cluster.local/realms/sv-dev/protocol/openid-connect/certs" }
+# The service's RED dashboard (T092): Grafana's sidecar loads ConfigMaps labelled grafana_dashboard=1
+# from every namespace. Only in dev: the dashboard has its own dev/prod picker, and a second copy
+# from prod would give Grafana two dashboards with one uid.
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: hello-red-dashboard
+    files:
+      - red-dashboard.json
+    options:
+      labels:
+        grafana_dashboard: "1"
