@@ -6,6 +6,7 @@ namespace: sv-dev
 resources:
   - ../../base
   - ingress.yaml
+  - sc010-bad.yaml
 images:
   - name: ghcr.io/rclaye/sv-bff
     newTag: b80e8d879aa456b1193c4230f8ba219ecdc504e8

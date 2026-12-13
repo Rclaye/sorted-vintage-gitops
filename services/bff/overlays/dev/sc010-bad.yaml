@@ -1,0 +1,23 @@
+# SC-010 (T097), throwaway, DO NOT MERGE: a workload that breaks every manifest policy at once.
+# The checks workflow's policy job must fail this pull request; it is then closed unmerged.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sc010-bad
+spec:
+  replicas: 0
+  selector:
+    matchLabels: { app: sc010-bad }
+  template:
+    metadata:
+      labels: { app: sc010-bad }
+    spec:
+      containers:
+        - name: web
+          image: docker.io/library/nginx:1.29
+          securityContext: { runAsUser: 0 }
+          volumeMounts:
+            - { name: host, mountPath: /host }
+      volumes:
+        - name: host
+          hostPath: { path: /var/lib }
