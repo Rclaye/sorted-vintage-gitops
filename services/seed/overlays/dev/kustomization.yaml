@@ -10,7 +10,7 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/rclaye/sv-seed
-    newTag: 80291a32a903750cb6a29df2adb2b290a54d1f4b
+    newTag: b80e8d879aa456b1193c4230f8ba219ecdc504e8
 replacements:
   - source:
       kind: Job
