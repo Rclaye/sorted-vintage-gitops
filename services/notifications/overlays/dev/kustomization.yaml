@@ -8,9 +8,8 @@ resources:
 images:
   - name: ghcr.io/rclaye/sv-notifications
     newTag: 80291a32a903750cb6a29df2adb2b290a54d1f4b
-# SC-007 drill (T096): Notifications off for 30 minutes. Reverted by the next pull request.
 replicas:
-  - { name: notifications, count: 0 }
+  - { name: notifications, count: 1 }
 patches:
   - target: { kind: Deployment, name: notifications }
     patch: |-
