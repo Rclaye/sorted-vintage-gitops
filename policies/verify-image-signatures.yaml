@@ -4,9 +4,21 @@
 # workflow's identity, so an image signed from a branch or another workflow does not count.
 # Proved by the 2026-12-04 spike (infra sprints/sprint-4/spikes.md).
 #
-# Audit, not Deny, until every running app image is signed: prod's images are signed only when
-# they are next promoted. Findings are in the Kyverno admission controller's log, shipped to
-# Loki: {namespace="kyverno"} |= "image verification failed". Deny is a later one-line change.
+# Deny since Sprint 5 (Ticket 5.1): every running app image in sv-dev and sv-prod was signed by
+# 2026-12-12 and Kyverno logged no "image verification failed" for a day after. In Audit from
+# 2026-12-08 (gitops #111). Refusals and their causes are in the Kyverno admission controller's
+# log, shipped to Loki: {namespace="kyverno"} |= "image verification failed".
+#
+# Fails closed (Richard's decision, 2026-12-13; ADR-0006). If the check can't run, no new app pod
+# starts: Kyverno down or past its 15 s timeout (failurePolicy Fail), or Sigstore or GHCR
+# unreachable (a verification error denies). Running pods aren't checked again. Tested in a
+# throwaway namespace on 2026-12-13: signed admitted, unsigned refused, and a signed image refused
+# with TUF pointed at a host that doesn't exist. In that case the message still says "not
+# signed"; the log says why ("tuf refresh failed"). The way out during an outage is a pull
+# request setting validationActions back to [Audit], not a change by hand.
+#
+# Prod's Orders and Notifications point at builds from before signing and run 0 replicas: a
+# promotion on a signed build has to come before they are scaled up, or their pods are refused.
 #
 # Scope: pods in sv-dev and sv-prod, images under ghcr.io/rclaye/ only. Platform and data-store
 # images (CloudNativePG, RabbitMQ, Garage, Mailpit) are not ours to sign; restrict-image-registry
@@ -14,8 +26,7 @@
 #   ghcr.io/rclaye/stripe-cli  Stripe's own CLI image, copied by the app repo's mirror.yml for the
 #                              stripe-forwarder; not built by build.yml, so never signed by it
 #
-# Choices while in Audit:
-#   failurePolicy Ignore  a Sigstore or GHCR outage must not block pods while this only reports
+# Other choices:
 #   mutateDigest false    pods keep the image reference Argo CD gave them
 #   autogen off           checked on pods only, not again on each Deployment and ReplicaSet
 # Kyverno needs outbound access to GHCR and Sigstore's TUF and Rekor; it costs about 2 s per new
@@ -28,8 +39,8 @@ metadata:
   annotations:
     policies.kyverno.io/title: App images signed by build.yml on main, with an SBOM
 spec:
-  validationActions: [Audit]
-  failurePolicy: Ignore
+  validationActions: [Deny]
+  failurePolicy: Fail
   webhookConfiguration:
     timeoutSeconds: 15
   validationConfigurations:
