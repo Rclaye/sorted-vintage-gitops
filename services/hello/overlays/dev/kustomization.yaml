@@ -6,10 +6,10 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/rclaye/sv-hello
-    newTag: unset
+    newTag: 69b374c5e5fec791898b063ecc780b7a5a2ff172
 # Replicas: 0 until the build workflow's first dev deploy raises it to 1 (set-image-tag.py --first-replicas).
 replicas:
-  - { name: hello, count: 0 }
+  - { name: hello, count: 1 }
 patches:
   - target: { kind: Deployment, name: hello }
     patch: |-
