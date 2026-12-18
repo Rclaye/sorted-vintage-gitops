@@ -22,3 +22,9 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    # After a rebuild a wave can wait on a database still recovering from its archive past the
+    # 10-minute sync timeout. Without a retry Argo CD never syncs that commit again, and the later
+    # waves (Keycloak, so the seed job) are never created: seen on 2026-12-15.
+    retry:
+      limit: 5
+      backoff: { duration: 30s, factor: 2, maxDuration: 5m }
