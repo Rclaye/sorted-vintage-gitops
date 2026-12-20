@@ -2,6 +2,28 @@
 # traces (Tempo), and the OpenTelemetry Collector the services send OTLP to. Everything keeps its
 # data on volumes, so telemetry survives sessions (FR-024). Sized for the plan's memory budget.
 # The monitoring namespace and Grafana's admin Secret come from Terraform.
+#
+# Their volumes are static Retain PersistentVolumes on the lab host's disk (Project 2, T207), synced
+# first so every claim binds to them. No prune: removing a file here never deletes a volume.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-volumes
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Rclaye/sorted-vintage-gitops.git
+    targetRevision: main
+    path: platform/observability/persistent-volumes
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: { prune: false, selfHeal: true }
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

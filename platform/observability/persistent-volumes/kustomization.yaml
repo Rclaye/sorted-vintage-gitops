@@ -1,0 +1,13 @@
+# Static Retain PersistentVolumes for the observability stack (Project 2, T207, SC-006). They sit
+# on the Kind extraMount (/var/lab-data is ~/sv-data on the lab host), so metrics, alerts, dashboards
+# state, logs and traces survive a cluster rebuild. restrict-host-path-volumes allows exactly these
+# names at exactly these paths (T205). Each claimRef names the claim the chart's StatefulSet creates,
+# so the claim binds here instead of to the default local-path StorageClass.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - prometheus.yaml
+  - alertmanager.yaml
+  - grafana.yaml
+  - loki.yaml
+  - tempo.yaml
