@@ -1,0 +1,13 @@
+# Fails restrict-host-path-volumes: an unlisted PV name trying to mount a monitoring path.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: bad-monitoring-host-path
+spec:
+  capacity: { storage: 8Gi }
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /var/lab-data/monitoring/prometheus
+    type: DirectoryOrCreate

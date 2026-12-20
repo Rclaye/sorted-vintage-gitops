@@ -13,12 +13,14 @@ resources:
   - good/app-deployment.yaml
   - good/platform-data-store.yaml
   - good/garage-pv.yaml
+  - good/monitoring-pv.yaml
   - bad/bad-root.yaml
   - bad/bad-no-limits.yaml
   - bad/bad-image.yaml
   - bad/bad-spoofed-label.yaml
   - bad/bad-host-path.yaml
   - bad/bad-host-path-pv.yaml
+  - bad/bad-monitoring-host-path.yaml
 variables: values.yaml
 results:
   - { isValidatingPolicy: true, policy: require-non-root, kind: Deployment, result: pass,
@@ -38,6 +40,6 @@ results:
   - { isValidatingPolicy: true, policy: restrict-host-path-pods, kind: Deployment, result: fail,
       resources: [bad-host-path] }
   - { isValidatingPolicy: true, policy: restrict-host-path-volumes, kind: PersistentVolume, result: pass,
-      resources: [garage-data-dev] }
+      resources: [garage-data-dev, monitoring-prometheus] }
   - { isValidatingPolicy: true, policy: restrict-host-path-volumes, kind: PersistentVolume, result: fail,
-      resources: [bad-host-path-pv] }
+      resources: [bad-host-path-pv, bad-monitoring-host-path] }

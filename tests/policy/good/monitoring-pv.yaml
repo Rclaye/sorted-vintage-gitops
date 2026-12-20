@@ -1,0 +1,13 @@
+# Passes: Prometheus's named hostPath PersistentVolume at its fixed path (Project 2, T205).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: monitoring-prometheus
+spec:
+  capacity: { storage: 8Gi }
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /var/lab-data/monitoring/prometheus
+    type: DirectoryOrCreate
