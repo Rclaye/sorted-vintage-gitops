@@ -1,19 +1,21 @@
-# hostPath reaches the node's (and, through Kind's extraMount, the mini's) filesystem, and the
+# hostPath reaches the node's (and, through Kind's extraMount, the lab host's) filesystem, and the
 # Docker Desktop mount behind /var/lab-data does not enforce file ownership (infra T108), so only
-# Garage's data may live there (T026, FR-027). Two policies: one for PersistentVolumes, one for
-# pod volumes.
+# Garage's and the observability stack's named data volumes may live there (T026, FR-027, Project 2
+# T205). Two policies: one for PersistentVolumes, one for pod volumes.
 #
 # PersistentVolumes may use hostPath only when they are:
 #   garage-data-dev / garage-data-prod  at /var/lab-data/garage-dev / -prod (platform/garage)
+#   monitoring-<component>              at /var/lab-data/monitoring/<component>
+#                                       (prometheus, alertmanager, grafana, loki, tempo; SC-006)
 #   created by Kind's local-path provisioner, under /var/local-path-provisioner/ (every other
-#                                       claim, e.g. Postgres, RabbitMQ, Prometheus, is provisioned
+#                                       claim, e.g. Postgres, RabbitMQ, correlator, is provisioned
 #                                       this way on Kind)
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
   name: restrict-host-path-volumes
   annotations:
-    policies.kyverno.io/title: Only Garage's PersistentVolumes use hostPath
+    policies.kyverno.io/title: Only Garage and monitoring PersistentVolumes use hostPath
 spec:
   validationActions: [Deny]
   matchConstraints:
@@ -25,10 +27,15 @@ spec:
         operations: [CREATE]
         resources: [persistentvolumes]
   variables:
-    - name: garagePaths
+    - name: allowedPaths
       expression: >-
         {'garage-data-dev': '/var/lab-data/garage-dev',
-         'garage-data-prod': '/var/lab-data/garage-prod'}
+         'garage-data-prod': '/var/lab-data/garage-prod',
+         'monitoring-prometheus': '/var/lab-data/monitoring/prometheus',
+         'monitoring-alertmanager': '/var/lab-data/monitoring/alertmanager',
+         'monitoring-grafana': '/var/lab-data/monitoring/grafana',
+         'monitoring-loki': '/var/lab-data/monitoring/loki',
+         'monitoring-tempo': '/var/lab-data/monitoring/tempo'}
     - name: provisioner
       expression: >-
         request.?userInfo.?username.orValue('') ==
@@ -36,11 +43,12 @@ spec:
   validations:
     - expression: >-
         !has(object.spec.hostPath) ||
-        variables.garagePaths[?object.metadata.name].orValue('') == object.spec.hostPath.path ||
+        variables.allowedPaths[?object.metadata.name].orValue('') == object.spec.hostPath.path ||
         (variables.provisioner && object.spec.hostPath.path.startsWith('/var/local-path-provisioner/'))
       message: >-
         hostPath PersistentVolumes are reserved for Garage (garage-data-<env> at
-        /var/lab-data/garage-<env>) and Kind's local-path provisioner. Use a
+        /var/lab-data/garage-<env>), named monitoring volumes (monitoring-<component> at
+        /var/lab-data/monitoring/<component>), and Kind's local-path provisioner. Use a
         PersistentVolumeClaim on the default StorageClass instead.
 ---
 # Pods may not mount hostPath volumes.
