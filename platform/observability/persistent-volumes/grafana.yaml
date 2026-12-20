@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: monitoring-grafana
+spec:
+  capacity: { storage: 2Gi }
+  accessModes: ["ReadWriteOnce"]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: { namespace: monitoring, name: monitoring-grafana-data }
+  hostPath:
+    path: /var/lab-data/monitoring/grafana
+    type: DirectoryOrCreate
+---
+# Grafana is a Deployment, not a StatefulSet, so its claim lives here and the chart uses it as
+# existingClaim.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: monitoring-grafana-data
+  namespace: monitoring
+spec:
+  storageClassName: ""
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests: { storage: 2Gi }
+  volumeName: monitoring-grafana
