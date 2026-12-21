@@ -1,0 +1,56 @@
+# Meets the T026 policies: non-root, CPU and memory requests and limits, image from ghcr.io/rclaye/.
+# Links SLO alerts to the changes that likely caused them (Project 2, infra
+# specs/002-change-correlation). It never calls the Kubernetes API and has no Role bindings.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: correlator
+  labels: { app.kubernetes.io/name: correlator }
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # one writer for the SQLite file on the volume
+  selector:
+    matchLabels: { app.kubernetes.io/name: correlator }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: correlator }
+    spec:
+      serviceAccountName: correlator
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: correlator
+          image: ghcr.io/rclaye/sv-correlator:unset # the tag is set per overlay by the build workflow
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: SERVICE_NAME, value: correlator }
+            - { name: JWT_AUDIENCE, value: correlator }
+            - { name: DB_PATH, value: /data/correlator.db }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.monitoring:4318" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: http } # not /healthz: a bad state file must not restart the pod in a loop
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: data
+          persistentVolumeClaim: { claimName: correlator-data } # created per overlay
