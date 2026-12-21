@@ -71,6 +71,8 @@ spec:
             storageSpec:
               volumeClaimTemplate:
                 spec:
+                  storageClassName: ""
+                  volumeName: monitoring-prometheus
                   accessModes: ["ReadWriteOnce"]
                   resources: { requests: { storage: 8Gi } }
         alertmanager:
@@ -81,6 +83,8 @@ spec:
             storage:
               volumeClaimTemplate:
                 spec:
+                  storageClassName: ""
+                  volumeName: monitoring-alertmanager
                   accessModes: ["ReadWriteOnce"]
                   resources: { requests: { storage: 1Gi } }
         prometheusOperator:
@@ -101,7 +105,8 @@ spec:
             existingSecret: grafana-admin
             userKey: admin-user
             passwordKey: admin-password
-          persistence: { enabled: true, size: 2Gi }
+          # The static volume's claim from platform/observability/persistent-volumes (T207).
+          persistence: { enabled: true, existingClaim: monitoring-grafana-data }
           # Grafana 13 sets Go's memory limit from the container's. At 320 Mi it sat at ~306 MB and
           # garbage-collected nonstop: ~9 of the node's 10 CPUs, health checks timing out, killed by the
           # liveness probe over and over, and the rest of the lab slowed with it (2026-11-07). Hence
@@ -196,7 +201,12 @@ spec:
             delete_request_store: filesystem
         singleBinary:
           replicas: 1
-          persistence: { enabled: true, size: 5Gi }
+          # "-" renders storageClassName: "", so the claim binds to monitoring-loki (T207).
+          persistence:
+            enabled: true
+            size: 5Gi
+            storageClass: "-"
+            enableStatefulSetAutoDeletePVC: false
           resources:
             requests: { cpu: 50m, memory: 192Mi }
             limits: { memory: 512Mi }
@@ -254,7 +264,13 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 384Mi }
             limits: { cpu: "1", memory: 1280Mi }
-        persistence: { enabled: true, size: 5Gi }
+        # This chart needs the two quote characters to render storageClassName: "" ("" renders null,
+        # "-" renders a literal "-"; checked with helm template), so the claim binds to
+        # monitoring-tempo (T207).
+        persistence:
+          enabled: true
+          size: 5Gi
+          storageClassName: '""'
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
