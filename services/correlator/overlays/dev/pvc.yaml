@@ -1,0 +1,12 @@
+# The correlator's SQLite state (WAL, one writer), on Kind's default StorageClass. Derived data: a
+# rebuild starts it empty. It lives in this overlay, not in base: Kind creates a volume only when
+# a pod uses it, so with prod at 0 replicas its claim would stay Pending and Argo CD would never
+# report correlator-prod Healthy.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: correlator-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 256Mi }
