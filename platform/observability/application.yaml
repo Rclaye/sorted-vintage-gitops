@@ -61,6 +61,8 @@ spec:
             retentionSize: 4GB
             # The OpenTelemetry Collector pushes service metrics here over OTLP.
             enableOTLPReceiver: true
+            # Tempo's metrics generator writes the service graph here (Project 2, T202).
+            enableRemoteWriteReceiver: true
             # Pick up ServiceMonitors and rules from every namespace, not only this chart's.
             serviceMonitorSelectorNilUsesHelmValues: false
             podMonitorSelectorNilUsesHelmValues: false
@@ -261,6 +263,18 @@ spec:
             - { name: GOMEMLIMIT, value: 800MiB }
           # No anonymous usage reports to Grafana Labs.
           reportingEnabled: false
+          # Service graph (Project 2, T202): which service calls which, counted from client and server
+          # span pairs, for the correlator's ranking. Only this processor; span metrics would repeat
+          # the services' own RED metrics. The series cap bounds what it can add to Prometheus.
+          metricsGenerator:
+            enabled: true
+            remoteWriteUrl: http://kube-prometheus-stack-prometheus.monitoring:9090/api/v1/write
+            storage: { path: /var/tempo/generator } # on the volume; /tmp is emptied with the pod
+          overrides:
+            defaults:
+              metrics_generator:
+                processors: [service-graphs]
+                max_active_series: 2000
           resources:
             requests: { cpu: 50m, memory: 384Mi }
             limits: { cpu: "1", memory: 1280Mi }
