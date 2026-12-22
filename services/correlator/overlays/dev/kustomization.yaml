@@ -7,7 +7,7 @@ resources:
   - pvc.yaml
 images:
   - name: ghcr.io/rclaye/sv-correlator
-    newTag: 1ce8095c008a806443824a2b334b048c624a35ba
+    newTag: 2cd9a02647da02d0bad58358ad189337597ebc0c
 # Replicas: 0 until the build workflow's first dev deploy raises it to 1 (set-image-tag.py --first-replicas).
 replicas:
   - { name: correlator, count: 1 }
