@@ -78,7 +78,58 @@ spec:
                   accessModes: ["ReadWriteOnce"]
                   resources: { requests: { storage: 8Gi } }
         alertmanager:
+          # The lab's own alerts go to the correlator, which names the change that likely caused each
+          # (Project 2, T224); the chart's default alerts still go nowhere. Helm replaces lists whole,
+          # so the chart's "null" receiver and Watchdog route are repeated here. Everything else in
+          # its configuration (inhibit rules, top-level route settings) stays the chart's.
+          #
+          # The timing of the three correlator routes:
+          #   group_by "..."      one alert per call, sent at once: an alert that joined a group already
+          #                       reported would wait for group_interval, and a call with several alerts
+          #                       would take several times as long to judge.
+          #   group_interval 1m   also how long Alertmanager waits for an answer before it cancels a
+          #                       call. Judging an alert takes up to 25 s: never set this under 30s. A
+          #                       refused call is sent again, and a resolved alert reported, after it.
+          config:
+            route:
+              routes:
+                - receiver: "null"
+                  matchers: ['alertname = "Watchdog"']
+                # alerts/slo-burn.yaml: only these rules set an slo label.
+                - receiver: correlator
+                  matchers: ['slo =~ ".+"', 'namespace =~ "sv-dev|sv-prod"']
+                  group_by: ["..."]
+                  group_wait: 0s
+                  group_interval: 1m
+                  repeat_interval: 12h
+                # platform/argocd/monitoring: namespace is argocd, dest_namespace the environment.
+                - receiver: correlator
+                  matchers: ['alertname =~ "ArgoCDAppOutOfSync|ArgoCDAppUnhealthy"', 'dest_namespace =~ "sv-dev|sv-prod"']
+                  group_by: ["..."]
+                  group_wait: 0s
+                  group_interval: 1m
+                  repeat_interval: 12h
+                # alerts/platform-restarts.yaml: its rule leaves out sv-*, so there is no environment to match.
+                - receiver: correlator
+                  matchers: ['alertname = "PlatformPodRestarting"']
+                  group_by: ["..."]
+                  group_wait: 0s
+                  group_interval: 1m
+                  repeat_interval: 12h
+            receivers:
+              - name: "null"
+              - name: correlator
+                webhook_configs:
+                  - url: http://correlator.sv-dev.svc.cluster.local/webhooks/alertmanager
+                    send_resolved: true
+                    http_config:
+                      authorization:
+                        type: Bearer
+                        credentials_file: /etc/alertmanager/secrets/correlator-webhook/token
           alertmanagerSpec:
+            # Mounted at /etc/alertmanager/secrets/<name>. Terraform creates it (infra T237); without it
+            # the pod cannot start.
+            secrets: [correlator-webhook]
             resources:
               requests: { cpu: 10m, memory: 32Mi }
               limits: { memory: 96Mi }

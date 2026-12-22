@@ -1,6 +1,7 @@
 # The lab's own alert rules (Sprint 5): PrometheusRules Prometheus picks up from any namespace
-# (ruleSelectorNilUsesHelmValues: false). Alertmanager routes nowhere; firing alerts are shown in
-# the Lab live pane.
+# (ruleSelectorNilUsesHelmValues: false). Alertmanager sends them to the correlator
+# (Project 2, T224; routes in ../application.yaml: a new rule file needs one). Firing alerts are also
+# shown in the Lab live pane.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: monitoring
