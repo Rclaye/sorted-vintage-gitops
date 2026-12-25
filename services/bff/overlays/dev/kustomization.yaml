@@ -41,3 +41,17 @@ patches:
       metadata:
         name: bff
         annotations: { sortedvtg/failure-lab: baseline }
+  # Deliberate fault for the Failure Lab's first tuning run (T228): an Orders address that does not
+  # exist, so dev checkouts answer 503. Reverted by the next pull request.
+  - target: { kind: Deployment, name: bff }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: { name: bff }
+      spec:
+        template:
+          spec:
+            containers:
+              - name: bff
+                env:
+                  - { name: ORDERS_URL, value: "http://orders-v2" }
