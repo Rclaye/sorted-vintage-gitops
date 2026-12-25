@@ -7,7 +7,7 @@ resources:
   - ../../base
 images:
   - name: ghcr.io/rclaye/sv-orders
-    newTag: 737077aa1c7b8dae220790062f5132c211b224d9
+    newTag: 0a840680a78c7262e8054c19012e98267300e4f5
 replicas:
   - { name: orders, count: 1 }
 patches:
