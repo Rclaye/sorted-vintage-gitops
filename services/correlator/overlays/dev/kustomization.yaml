@@ -23,6 +23,26 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: JWKS_URL, value: "http://keycloak-http.keycloak.svc.cluster.local/realms/sv-dev/protocol/openid-connect/certs" }
+      # T224, dev only: prod has no replicas and gets no Secrets. LOKI_URL turns the log miner on.
+      # Terraform creates both Secrets (infra T237); without them the pod cannot start.
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: LOKI_URL, value: "http://loki.monitoring:3100" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: PROMETHEUS_URL, value: "http://kube-prometheus-stack-prometheus.monitoring:9090" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: GRAFANA_URL, value: "http://kube-prometheus-stack-grafana.monitoring" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: CORRELATOR_TOKEN, valueFrom: { secretKeyRef: { name: correlator-webhook, key: token } } }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: GRAFANA_USER, valueFrom: { secretKeyRef: { name: correlator-grafana, key: username } } }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: GRAFANA_PASSWORD, valueFrom: { secretKeyRef: { name: correlator-grafana, key: password } } }
 # The service's RED dashboard (T092): Grafana's sidecar loads ConfigMaps labelled grafana_dashboard=1
 # from every namespace. Only in dev: the dashboard has its own dev/prod picker, and a second copy
 # from prod would give Grafana two dashboards with one uid.
