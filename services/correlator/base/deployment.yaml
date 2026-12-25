@@ -29,7 +29,6 @@ spec:
             - { name: http, containerPort: 8000 }
           env:
             - { name: SERVICE_NAME, value: correlator }
-            - { name: JWT_AUDIENCE, value: correlator }
             - { name: DB_PATH, value: /data/correlator.db }
             - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.monitoring:4318" }
           readinessProbe:
