@@ -40,3 +40,12 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: ACCOUNT_LINK_AZP, value: seed }
+  # Failure Lab (T228): the correlator blames only a change that follows an earlier recorded deploy.
+  # This annotation on the Deployment gives payments that first deploy event. No pod restarts.
+  - target: { kind: Deployment, name: payments }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: payments
+        annotations: { sortedvtg/failure-lab: baseline }

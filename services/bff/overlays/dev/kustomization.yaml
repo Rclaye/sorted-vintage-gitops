@@ -32,3 +32,12 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/lifecycle
         value: { preStop: { sleep: { seconds: 5 } } }
+  # Failure Lab (T228): the correlator blames only a change that follows an earlier recorded deploy.
+  # This annotation on the Deployment gives bff that first deploy event. No pod restarts.
+  - target: { kind: Deployment, name: bff }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: bff
+        annotations: { sortedvtg/failure-lab: baseline }

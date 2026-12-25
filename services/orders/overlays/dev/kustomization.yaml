@@ -30,3 +30,12 @@ patches:
         value:
           name: DATABASE_URL
           value: "postgresql://$(DB_USER):$(DB_PASSWORD)@pg-rw.sv-dev.svc:5432/orders?sslmode=require"
+  # Failure Lab (T228): the correlator blames only a change that follows an earlier recorded deploy.
+  # This annotation on the Deployment gives orders that first deploy event. No pod restarts.
+  - target: { kind: Deployment, name: orders }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: orders
+        annotations: { sortedvtg/failure-lab: baseline }

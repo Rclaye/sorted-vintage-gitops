@@ -33,3 +33,12 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: SERVER_TOMCAT_THREADS_MAX, value: "50" }
+  # Failure Lab (T228): the correlator blames only a change that follows an earlier recorded deploy.
+  # This annotation on the Deployment gives listings that first deploy event. No pod restarts.
+  - target: { kind: Deployment, name: listings }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: listings
+        annotations: { sortedvtg/failure-lab: baseline }
